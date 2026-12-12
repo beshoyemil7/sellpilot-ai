@@ -1,0 +1,4 @@
+split,rows,MSE_scaled,MAE,RMSE
+train,417,0.3367,3793.11,7794.31
+validation,91,0.3876,6327.78,8363.18
+test,91,0.4317,6974.03,8825.55

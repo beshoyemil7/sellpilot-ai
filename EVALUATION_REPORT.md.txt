@@ -1,0 +1,174 @@
+# Member 4 Evaluation Report
+
+*SellPilot AI, deep learning course project*
+
+Role: Member 4, Model Evaluation and Optimization   |   Date: 9 December 2026   |   Branch: member4-evaluation   |   Notebook: notebooks/04_evaluation.ipynb
+
+## 1. Summary
+
+This report evaluates the two trained models of the SellPilot AI project and records the hyperparameter and overfitting work that belongs to Member 4. Member 2 built a daily sales forecasting model. Member 3 built a customer repeat purchase model. Each model was evaluated on its own held-out test data with the metrics its task requires. Every number below is produced by notebooks/04_evaluation.ipynb and stored in the CSV files in reports/.
+
+Neither model is ready to drive decisions. The sales model is beaten by the simplest possible baseline, and the purchase model cannot separate buyers from non-buyers well enough to be useful at any threshold tested. The evidence follows.
+
+| Model | Task | Verdict | Main reason |
+|---|---|---|---|
+| Sales forecasting (Member 2) | Next day total sales | Not ready | Test RMSE 8825.55 against 7970.45 for the naive baseline, 10.7% worse |
+| Customer purchase (Member 3) | Repeat purchase within 30 days | Not ready | ROC-AUC 0.6175 and PR-AUC 0.0030 at a 0.2% base rate; the validation-chosen threshold predicts no buyers |
+
+## 2. What was evaluated and how
+
+### 2.1 Data and splits
+
+Sales. The series is built from delivered order items in Dataset/, summed per day from 2017-01-01 to 2018-08-29: 606 days, 4 of them with zero sales. The split is chronological, 70/15/15, giving 417 training rows, 91 validation rows and 91 test rows, with the test period running from 2018-05-31 to 2018-08-29. Each row has 11 inputs: the 7 previous days of scaled sales plus sin and cos of the day of week and of the month. The model is 11 to 64 to 32 to 1. Scaling uses the training mean 21145.26 and standard deviation 13432.63.
+
+Purchases. 86,638 customers, 6 RFM features, target is a repeat purchase within 30 days. Only 173 customers are positive, 0.2% of the data. The split is 60,646 training, 12,996 validation and 12,996 test customers, with 121, 26 and 26 positives. Member 3 exported one row per test customer with the true label and both models' probabilities, and this evaluation uses that export.
+
+### 2.2 Metrics
+
+- Sales: MAE, MSE and RMSE in currency, against a persistence baseline that predicts tomorrow's sales as today's sales. That baseline is the standard reference for a daily series.
+- Purchases: confusion matrix, accuracy, precision, recall, F1, ROC-AUC and PR-AUC for the MLP and for Member 3's logistic baseline, at threshold 0.5 and at the thresholds Member 3 chose on validation.
+- Overfitting: MSE on the training, validation and test splits for the loaded sales model, plus the train and validation curves from the hyperparameter runs.
+
+### 2.3 Method notes
+
+No model was retrained to produce the sales test numbers. Member 2's committed weights were loaded and run on the same chronological test period, with the same scaling and the same target definition, so the comparison with his baseline is like for like. The purchase numbers come from Member 3's exported test predictions. To check that export, the probabilities were rebuilt from Member 3's saved model, scaler and test manifest: the largest difference from the export was 1.2e-07.
+
+## 3. Sales forecasting model (Member 2)
+
+### 3.1 Test performance against the baseline
+
+| Model | MAE | MSE | RMSE |
+|---|---|---|---|
+| MLP | 6974.03 | 77,890,392.44 | 8825.55 |
+| Persistence baseline | 6432.68 | 63,528,030.16 | 7970.45 |
+
+*Table 1. Test period 2018-05-31 to 2018-08-29, 91 days, values in the original currency units.*
+
+The model is worse than the baseline on all three metrics. RMSE is 855.11 higher, 10.7% worse than the baseline, MAE is 541.35 higher, 8.4% worse, and MSE is 14,362,362.28 higher. For a one-day horizon on a noisy daily series the persistence guess is hard to beat, and this model does not beat it.
+
+### 3.2 Generalization across the three splits
+
+| Split | Rows | MSE (scaled) | MAE | RMSE |
+|---|---|---|---|---|
+| Training | 417 | 0.3367 | 3793.11 | 7794.31 |
+| Validation | 91 | 0.3876 | 6327.78 | 8363.18 |
+| Test | 91 | 0.4317 | 6974.03 | 8825.55 |
+
+*Table 2. Loss of the loaded model on each split. MSE is on the scaled target, MAE and RMSE are in currency.*
+
+Loss rises from 0.3367 on training days to 0.3876 on validation and 0.4317 on test. Validation is 15% above training and test is 28% above. That is a modest gap, not a collapse: the model is not memorising the training days. The notebook's verdict rule compares the gap with the variance of the target, 0.9762, and returns "healthy". Read together with Table 1, the picture is a model that generalizes about as well as it fits and still loses to the baseline, which points at the inputs rather than at the training.
+
+### 3.3 Figures
+
+![Figure 1.](../reports/sales_series_with_splits.png)
+
+*Figure 1. Daily sales with the start of the validation and test periods marked.*
+
+![Figure 2.](../reports/sales_predicted_vs_actual.png)
+
+*Figure 2. Test period: actual against predicted on the left, scatter on the right.*
+
+The scatter shows the model compressing the range: high days are under-predicted and the very low days are over-predicted. The last two test days are the clearest case: actual sales of 4121.22 and 1762.70 against predictions of 19670.85 and 14015.92. A drop of that size does not appear in the training period, so a model built on lagged sales has nothing to follow.
+
+### 3.4 Hyperparameter experiments
+
+Four configurations were trained from the same tensors, each for 30 epochs, batch size 256, seed 42, Adam, MSE on the scaled target. Table 3 is sorted by validation RMSE in currency.
+
+| Configuration | Hidden | Learning rate | Train MSE | Validation MSE | Validation MAE | Validation RMSE |
+|---|---|---|---|---|---|---|
+| h32-32_lr0.001 | (32, 32) | 0.001 | 0.4073 | 0.4157 | 6994.89 | 8660.66 |
+| h64-32_lr0.001 | (64, 32) | 0.001 | 0.3794 | 0.4176 | 6710.68 | 8680.87 |
+| h32-32_lr0.01 | (32, 32) | 0.01 | 0.2794 | 0.4227 | 6906.22 | 8733.29 |
+| h64-32_lr0.01 | (64, 32) | 0.01 | 0.1816 | 0.5189 | 7564.76 | 9676.50 |
+
+*Table 3. Hyperparameter grid, 30 epochs each, sorted by validation RMSE.*
+
+- The best configuration is the smaller network at learning rate 1e-3, with validation RMSE 8660.66.
+- The wider network (64-32) has a lower training loss than the 32-32 network at both learning rates, but a higher validation loss. At learning rate 1e-2 the gap is large: train MSE 0.1816 against validation MSE 0.5189. Extra capacity is fitting noise rather than signal.
+- Learning rate matters more than width here. Both 1e-3 runs land near 0.416 validation MSE, while the 1e-2 runs land at 0.4227 and 0.5189.
+- None of the four runs reaches the validation RMSE of Member 2's committed model, which is 8363.18 on the same validation rows. The grid was trained for 30 epochs to keep the notebook runtime short, while Member 2's notebook trains for 100 epochs and keeps the weights from the best validation epoch. The experiment therefore compares these four settings with each other under a fixed short budget. It does not show that any of them is better than what Member 2 already delivered.
+
+![Figure 3.](../reports/train_val_loss_curves.png)
+
+*Figure 3. Train and validation loss of the best configuration over the 30 epochs.*
+
+### 3.5 Verdict
+
+Do not use this model for planning or inventory decisions in its current form. It is 10.7% worse than the persistence baseline on RMSE over the test period, and the hyperparameter sweep found no setting that changes the picture. The overfitting analysis shows that the problem is not excessive capacity in the deployed model: it is that the inputs tested here, 7 lagged sales values and 4 calendar terms, do not carry enough information to beat "tomorrow equals today" on this series.
+
+## 4. Customer purchase model (Member 3)
+
+### 4.1 Class balance
+
+26 of the 12,996 test customers bought again, a base rate of 0.2%. A classifier that always answers "will not buy" scores 0.998 accuracy with zero recall. Accuracy therefore cannot judge this model, and the numbers that matter are precision, recall, PR-AUC and the confusion matrix.
+
+### 4.2 Confusion matrices
+
+| Model and threshold | Threshold | TN | FP | FN | TP |
+|---|---|---|---|---|---|
+| MLP, default | 0.500 | 9582 | 3388 | 17 | 9 |
+| MLP, chosen on validation | 0.692 | 12860 | 110 | 26 | 0 |
+| Logistic, default | 0.500 | 8197 | 4773 | 13 | 13 |
+| Logistic, chosen on validation | 0.835 | 12892 | 78 | 26 | 0 |
+
+*Table 4. Test set of 12,996 customers with 26 positives.*
+
+### 4.3 Scores
+
+| Model and threshold | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|---|
+| MLP, default | 0.7380 | 0.0026 | 0.3462 | 0.0053 | 0.6175 | 0.0030 |
+| MLP, chosen on validation | 0.9895 | 0.0000 | 0.0000 | 0.0000 | 0.6175 | 0.0030 |
+| Logistic, default | 0.6317 | 0.0027 | 0.5000 | 0.0054 | 0.6095 | 0.0028 |
+| Logistic, chosen on validation | 0.9920 | 0.0000 | 0.0000 | 0.0000 | 0.6095 | 0.0028 |
+
+*Table 5. Base rate for the test set is 0.0020, so a random ranking would score about 0.0020 PR-AUC.*
+
+### 4.4 What the numbers say
+
+- Ranking quality is weak. ROC-AUC is 0.6175 for the MLP and 0.6095 for the logistic baseline, against 0.5 for a random ranking.
+- PR-AUC is 0.0030 for the MLP and 0.0028 for the logistic baseline, against a base rate of 0.0020. The model finds roughly one and a half times more positives per unit of precision than random ordering would.
+- At threshold 0.5 the MLP catches 9 of the 26 buyers, recall 0.3462, at the cost of 3388 false positives, precision 0.0026. A campaign sent to that list would be wrong about 99.7% of the time.
+- At the threshold chosen on validation, 0.692, the MLP predicts no buyers at all: recall 0, 110 false positives, accuracy 0.9895. The high accuracy is the misleading figure described in section 4.1.
+- The logistic baseline behaves the same way at its own chosen threshold, 0.835: no true positives and 78 false positives.
+- The MLP does not meaningfully beat the logistic baseline. ROC-AUC is 0.008 higher and PR-AUC 0.0002 higher, which is well inside the noise of 26 positive test rows.
+
+![Figure 4.](../reports/purchase_roc_pr_curves.png)
+
+*Figure 4. ROC and precision-recall curves on the test set, MLP against the logistic baseline.*
+
+### 4.5 Verdict
+
+Do not use this model to choose customers for a campaign. It ranks slightly better than random and cannot produce a usable list at any threshold tested: the default threshold buys 3388 false positives for 9 true ones, and the threshold chosen on validation buys none at all. With 173 positives in the whole dataset and 26 in the test split, the estimates are also unstable.
+
+## 5. What the two evaluations say together
+
+- Both models are below the bar that matters. The sales model does not beat a one-line baseline, and the purchase model does not beat random ranking by enough to act on.
+- In neither case is the training setup the weak point. The sales model's train to validation gap is small, and Member 3 already weights the loss for the class imbalance and chose the threshold on validation rather than on test. The weak point is the information in the inputs: 7 lagged sales values plus calendar terms for sales, 6 aggregate RFM features for purchases.
+- The two accuracy figures in the project are close for the same reason: 0.9895 for the purchase MLP at its chosen threshold, and 0.998 for always answering "no". Any presentation of the purchase model should state that beside the accuracy, not instead of it.
+
+## 6. Limitations
+
+- The test sets are small: 91 days for sales, 26 positives for purchases. Small differences in these metrics are not meaningful.
+- The sales evaluation uses Member 2's committed weights, scaler and split, and reproduces his test period. It does not retrain his exact 100-epoch recipe.
+- The hyperparameter grid is deliberately small, 4 configurations, 30 epochs and one seed, so the notebook finishes in minutes. It compares settings with each other. It is not a search for the best possible model.
+- The purchase metrics come from Member 3's exported predictions. The export was checked against his artifacts, but his thresholds were chosen on validation and were not re-tuned here.
+- The data ends on 2018-08-29 and there is no later holdout, so nothing here measures how either model behaves on a new period.
+- The sales series has 4 zero-sales days and a sharp decline in the last two weeks of the test period. Both affect the error figures and are not typical of normal trading days.
+
+## 7. Recommendations
+
+- Report each model beside its baseline. A sales RMSE of 8825.55 means little until it is set against 7970.45 for the persistence guess.
+- For the sales model, the next thing worth trying is a richer input set: weekly seasonality, promotions, holidays, rolling means. A wider network is not the answer, since the wider network already generalizes worse than the narrow one.
+- For the purchase model, treat the task as ranking and campaign sizing. Report precision at the top N customers, or lift over random selection, instead of accuracy at a fixed threshold.
+- Do not put either model behind a user-facing number in the application until it beats its baseline on a later holdout period.
+
+## 8. Files and reproducibility
+
+Everything in this report is produced by notebooks/04_evaluation.ipynb on the branch member4-evaluation. The notebook reads the raw CSV files in Dataset/ and the saved artifacts of Member 2 and Member 3, and a Run All regenerates each file listed below in reports/.
+
+- sales_metrics.csv, sales_baseline_metrics.csv, sales_test_predictions.csv
+- sales_generalization.csv
+- hyperparameter_results.csv
+- purchase_model_metrics.csv
+- sales_series_with_splits.png, sales_predicted_vs_actual.png, train_val_loss_curves.png, purchase_roc_pr_curves.png
