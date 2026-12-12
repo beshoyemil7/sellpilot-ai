@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SellPilot AI Dashboard</title>
+<meta name="claude:search" content="SellPilot AI operations dashboard for an e-commerce marketplace. Shows real sales history, a 14-day neural-network sales forecast against a naive baseline, customer and order tables, and state/category breakdowns. Tabbed single-page analytics console with line, bar charts and data tables, dark and light mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script>
+<style>
+  :root{
+    color-scheme: light;
+    --surface-0:#f4f6f9;
+    --surface-1:#ffffff;
+    --surface-2:#edf0f5;
+    --border:#dde2ea;
+    --text-primary:#161a22;
+    --text-secondary:#5b6472;
+    --text-tertiary:#8891a0;
+    --accent:#257de0;
+    --accent-ink:#ffffff;
+    --good:#0aac23;
+    --warning:#fbb315;
+    --critical:#dc3c3d;
+    --series-1:#257de0;
+    --series-2:#f47230;
+    --series-3:#00b894;
+    --series-4:#6a4ce2;
+    --font-display:'Outfit', system-ui, sans-serif;
+    --font-body:'Source Sans 3', system-ui, sans-serif;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(20,24,33,.04), 0 8px 24px -12px rgba(20,24,33,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --surface-0:#121418;
+      --surface-1:#1a1d23;
+      --surface-2:#20242b;
+      --border:#2c313a;
+      --text-primary:#eef1f5;
+      --text-secondary:#a6adb9;
+      --text-tertiary:#777f8c;
+      --accent:#338ced;
+      --accent-ink:#0b1320;
+      --good:#0aac23;
+      --warning:#fbb315;
+      --critical:#eb6263;
+      --series-1:#338ced;
+      --series-2:#e76624;
+      --series-3:#00a888;
+      --series-4:#9887ef;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --surface-0:#121418; --surface-1:#1a1d23; --surface-2:#20242b; --border:#2c313a;
+    --text-primary:#eef1f5; --text-secondary:#a6adb9; --text-tertiary:#777f8c;
+    --accent:#338ced; --accent-ink:#0b1320;
+    --good:#0aac23; --warning:#fbb315; --critical:#eb6263;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --series-4:#9887ef;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--surface-0);}
+  body{font-family:var(--font-body);color:var(--text-primary);-webkit-font-smoothing:antialiased;}
+  h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;}
+  .tabular{font-variant-numeric:tabular-nums;}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  a{color:var(--accent);}
+  table{border-collapse:collapse;width:100%;}
+  ::-webkit-scrollbar{height:8px;width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px;}
+</style>
+</head>
+<body>
+
+<!-- ===================== HEADER / NAV ===================== -->
+<style>
+  .app-shell{min-height:100%;display:flex;flex-direction:column;}
+  header.topbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:16px;
+    padding:14px 24px;background:var(--surface-1);
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:center;gap:10px;margin-right:8px;}
+  .brand-mark{
+    width:30px;height:30px;border-radius:9px;flex:none;
+    background:linear-gradient(145deg,var(--series-1),var(--series-4));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-family:var(--font-display);font-size:14px;
+  }
+  .brand-name{font-family:var(--font-display);font-weight:700;font-size:16px;letter-spacing:.2px;white-space:nowrap;}
+  nav.tabs{display:flex;gap:4px;overflow-x:auto;flex:1;}
+  nav.tabs button{
+    appearance:none;border:none;background:transparent;color:var(--text-secondary);
+    font:600 14px var(--font-body);padding:9px 14px;border-radius:999px;white-space:nowrap;cursor:pointer;
+  }
+  nav.tabs button:hover{background:var(--surface-2);color:var(--text-primary);}
+  nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);}
+  .theme-toggle{
+    appearance:none;border:1px solid var(--border);background:var(--surface-2);color:var(--text-secondary);
+    border-radius:999px;padding:7px 12px;font:600 12px var(--font-body);cursor:pointer;flex:none;
+  }
+  .theme-toggle:focus-visible, nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  main{flex:1;max-width:1180px;width:100%;margin:0 auto;padding:22px 24px 60px;}
+  .view{display:none;}
+  .view.active{display:block;}
+</style>
+<div class="app-shell">
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">SP</div>
+    <div class="brand-name">SellPilot&nbsp;AI</div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-view="overview" aria-selected="true">Overview</button>
+    <button data-view="forecast" aria-selected="false">Sales Forecast</button>
+    <button data-view="model" aria-selected="false">Model Performance</button>
+    <button data-view="customers" aria-selected="false">Customers</button>
+    <button data-view="orders" aria-selected="false">Orders</button>
+  </nav>
+  <button class="theme-toggle" id="themeToggle" type="button">Dark mode</button>
+</header>
+
+<main id="main">
+
+<!-- ===================== OVERVIEW ===================== -->
+<style>
+  .kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px;}
+  @media (max-width:860px){.kpi-grid{grid-template-columns:repeat(2,1fr);}}
+  .kpi-card{
+    background:var(--surface-1);border:1px solid var(--border);border-radius:var(--radius);
+    padding:16px 18px;box-shadow:var(--shadow);
+  }
+  .kpi-label{font-size:12.5px;color:var(--text-secondary);font-weight:600;letter-spacing:.2px;}
+  .kpi-value{font-family:var(--font-display);font-size:24px;font-weight:700;margin-top:6px;}
+  .kpi-sub{font-size:12px;color:var(--text-tertiary);margin-top:4px;}
+  .panel{
+    background:var(--surface-1);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px 20px;box-shadow:var(--shadow);margin-bottom:16px;
+  }
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;}
+  .panel-title{font-family:var(--font-display);font-weight:700;font-size:15.5px;}
+  .panel-note{font-size:12.5px;color:var(--text-tertiary);}
+  .two-col{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;}
+  @media (max-width:860px){.two-col{grid-template-columns:1fr;}}
+  .bar-row{display:flex;align-items:center;gap:10px;padding:6px 0;}
+  .bar-row .name{width:120px;flex:none;font-size:12.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bar-row .track{flex:1;height:9px;background:var(--surface-2);border-radius:5px;overflow:hidden;}
+  .bar-row .fill{height:100%;border-radius:5px 0 0 5px;}
+  .bar-row .val{width:84px;flex:none;text-align:right;font-size:12.5px;color:var(--text-secondary);}
+  canvas{max-width:100%;}
+</style>
+<section class="view active" id="view-overview">
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">Total sales</div><div class="kpi-value tabular" id="kpiSales">-</div><div class="kpi-sub">delivered orders, Jan 2017 - Aug 2018</div></div>
+    <div class="kpi-card"><div class="kpi-label">Orders</div><div class="kpi-value tabular" id="kpiOrders">-</div><div class="kpi-sub">delivered</div></div>
+    <div class="kpi-card"><div class="kpi-label">Customers</div><div class="kpi-value tabular" id="kpiCustomers">-</div><div class="kpi-sub">unique buyers</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg. order value</div><div class="kpi-value tabular" id="kpiAvg">-</div><div class="kpi-sub">per delivered order</div></div>
+    <div class="kpi-card"><div class="kpi-label">Repeat rate</div><div class="kpi-value tabular" id="kpiRepeat">-</div><div class="kpi-sub">customers with 2+ orders</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Daily sales — full history</div>
+      <div class="panel-note" id="histRange"></div>
+    </div>
+    <div style="height:260px;"><canvas id="chartHistorical"></canvas></div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title">Top states by revenue</div></div>
+      <div id="topStatesList"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title">Top categories by revenue</div></div>
+      <div id="topCategoriesList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SALES FORECAST ===================== -->
+<style>
+  .forecast-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:860px){.forecast-grid{grid-template-columns:1fr;}}
+  .legend-row{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);}
+  .legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+  table.data-table{font-size:13px;}
+  table.data-table th{
+    text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--text-tertiary);
+    padding:0 10px 8px;font-weight:700;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface-1);
+  }
+  table.data-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text-primary);white-space:nowrap;}
+  table.data-table tr:last-child td{border-bottom:none;}
+  .table-scroll{overflow-x:auto;max-height:360px;overflow-y:auto;}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;}
+  .pill.up{background:color-mix(in srgb, var(--good) 16%, transparent);color:var(--good);}
+  .pill.down{background:color-mix(in srgb, var(--critical) 16%, transparent);color:var(--critical);}
+</style>
+<section class="view" id="view-forecast">
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Actual vs. predicted sales — test period</div>
+      <div class="legend-row">
+        <span><span class="legend-dot" style="background:var(--text-tertiary)"></span>Actual</span>
+        <span><span class="legend-dot" style="background:var(--series-1)"></span>MLP prediction</span>
+      </div>
+    </div>
+    <div style="height:260px;"><canvas id="chartTest"></canvas></div>
+  </div>
+
+  <div class="forecast-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">14-day forecast</div>
+        <div class="panel-note" id="forecastNote"></div>
+      </div>
+      <div style="height:220px;"><canvas id="chartForecast"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title">Forecast table</div></div>
+      <div class="table-scroll">
+        <table class="data-table" id="forecastTable">
+          <thead><tr><th>Date</th><th>Forecast sales</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODEL PERFORMANCE ===================== -->
+<style>
+  .stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px;}
+  @media (max-width:860px){.stat-strip{grid-template-columns:repeat(2,1fr);}}
+  .caption{font-size:13px;line-height:1.5;color:var(--text-secondary);}
+  .badge-warn{
+    display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb, var(--warning) 18%, transparent);
+    color:var(--text-primary);border:1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+    border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px;
+  }
+  .badge-warn b{color:var(--text-primary);}
+</style>
+<section class="view" id="view-model">
+  <div class="stat-strip">
+    <div class="kpi-card"><div class="kpi-label">MLP · MAE</div><div class="kpi-value tabular" id="statMlpMae">-</div></div>
+    <div class="kpi-card"><div class="kpi-label">Naive baseline · MAE</div><div class="kpi-value tabular" id="statBaseMae">-</div></div>
+    <div class="kpi-card"><div class="kpi-label">MLP · RMSE</div><div class="kpi-value tabular" id="statMlpRmse">-</div></div>
+    <div class="kpi-card"><div class="kpi-label">Naive baseline · RMSE</div><div class="kpi-value tabular" id="statBaseRmse">-</div></div>
+  </div>
+
+  <div id="modelBadge"></div>
+
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title">MLP vs. naive persistence baseline</div></div>
+      <div style="height:240px;"><canvas id="chartComparison"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title">Worst 10 forecast days (test set)</div></div>
+      <div class="table-scroll">
+        <table class="data-table" id="errorTable">
+          <thead><tr><th>Date</th><th>Actual</th><th>Predicted</th><th>Error</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== CUSTOMERS ===================== -->
+<section class="view" id="view-customers">
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Top customers by lifetime spend</div>
+      <div class="panel-note">Top 60 of 93,358 unique buyers</div>
+    </div>
+    <div class="table-scroll" style="max-height:620px;">
+      <table class="data-table" id="customersTable">
+        <thead><tr><th>Customer</th><th>City</th><th>State</th><th>Orders</th><th>Total spent</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== ORDERS ===================== -->
+<section class="view" id="view-orders">
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Most recent delivered orders</div>
+      <div class="panel-note">Latest 80 of 96,478 delivered orders</div>
+    </div>
+    <div class="table-scroll" style="max-height:620px;">
+      <table class="data-table" id="ordersTable">
+        <thead><tr><th>Order</th><th>Date</th><th>State</th><th>Amount</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- ===================== DATA + SCRIPT ===================== -->
+<script id="dashboard-data" type="application/json">{"summary": {"totalSales": 15419773.75, "orders": 96478, "customers": 93358, "avgOrder": 159.83, "repeatRate": 3.0}, "historicalDailySales": [{"date": "2017-01-01", "sales": 0.0}, {"date": "2017-01-02", "sales": 0.0}, {"date": "2017-01-03", "sales": 0.0}, {"date": "2017-01-04", "sales": 0.0}, {"date": "2017-01-05", "sales": 707.27}, {"date": "2017-01-06", "sales": 988.28}, {"date": "2017-01-07", "sales": 1447.99}, {"date": "2017-01-08", "sales": 507.85}, {"date": "2017-01-09", "sales": 774.51}, {"date": "2017-01-10", "sales": 1571.17}, {"date": "2017-01-11", "sales": 2098.78}, {"date": "2017-01-12", "sales": 1720.35}, {"date": "2017-01-13", "sales": 2712.86}, {"date": "2017-01-14", "sales": 1153.29}, {"date": "2017-01-15", "sales": 2551.34}, {"date": "2017-01-16", "sales": 3664.54}, {"date": "2017-01-17", "sales": 3893.61}, {"date": "2017-01-18", "sales": 3811.68}, {"date": "2017-01-19", "sales": 4140.16}, {"date": "2017-01-20", "sales": 4656.05}, {"date": "2017-01-21", "sales": 2897.87}, {"date": "2017-01-22", "sales": 4141.87}, {"date": "2017-01-23", "sales": 7221.59}, {"date": "2017-01-24", "sales": 5943.21}, {"date": "2017-01-25", "sales": 8196.07}, {"date": "2017-01-26", "sales": 14824.8}, {"date": "2017-01-27", "sales": 12458.15}, {"date": "2017-01-28", "sales": 5710.01}, {"date": "2017-01-29", "sales": 6593.76}, {"date": "2017-01-30", "sales": 11277.15}, {"date": "2017-01-31", "sales": 11818.16}, {"date": "2017-02-01", "sales": 8788.7}, {"date": "2017-02-02", "sales": 10334.07}, {"date": "2017-02-03", "sales": 10797.08}, {"date": "2017-02-04", "sales": 15320.15}, {"date": "2017-02-05", "sales": 10035.21}, {"date": "2017-02-06", "sales": 10892.49}, {"date": "2017-02-07", "sales": 16004.01}, {"date": "2017-02-08", "sales": 13516.29}, {"date": "2017-02-09", "sales": 10568.42}, {"date": "2017-02-10", "sales": 14486.49}, {"date": "2017-02-11", "sales": 5233.15}, {"date": "2017-02-12", "sales": 16389.82}, {"date": "2017-02-13", "sales": 12174.71}, {"date": "2017-02-14", "sales": 12357.96}, {"date": "2017-02-15", "sales": 7734.14}, {"date": "2017-02-16", "sales": 6842.42}, {"date": "2017-02-17", "sales": 8059.21}, {"date": "2017-02-18", "sales": 8451.14}, {"date": "2017-02-19", "sales": 4195.81}, {"date": "2017-02-20", "sales": 8318.07}, {"date": "2017-02-21", "sales": 8982.23}, {"date": "2017-02-22", "sales": 7024.96}, {"date": "2017-02-23", "sales": 7790.55}, {"date": "2017-02-24", "sales": 7779.2}, {"date": "2017-02-25", "sales": 4347.75}, {"date": "2017-02-26", "sales": 6101.02}, {"date": "2017-02-27", "sales": 6721.86}, {"date": "2017-02-28", "sales": 11992.41}, {"date": "2017-03-01", "sales": 14190.98}, {"date": "2017-03-02", "sales": 12575.46}, {"date": "2017-03-03", "sales": 13919.14}, {"date": "2017-03-04", "sales": 10024.79}, {"date": "2017-03-05", "sales": 8092.32}, {"date": "2017-03-06", "sales": 10605.15}, {"date": "2017-03-07", "sales": 13190.06}, {"date": "2017-03-08", "sales": 14774.64}, {"date": "2017-03-09", "sales": 13001.78}, {"date": "2017-03-10", "sales": 14005.74}, {"date": "2017-03-11", "sales": 12089.77}, {"date": "2017-03-12", "sales": 7711.89}, {"date": "2017-03-13", "sales": 18563.44}, {"date": "2017-03-14", "sales": 16171.19}, {"date": "2017-03-15", "sales": 16477.95}, {"date": "2017-03-16", "sales": 16463.94}, {"date": "2017-03-17", "sales": 13522.03}, {"date": "2017-03-18", "sales": 17588.75}, {"date": "2017-03-19", "sales": 7728.08}, {"date": "2017-03-20", "sales": 19327.85}, {"date": "2017-03-21", "sales": 13166.64}, {"date": "2017-03-22", "sales": 16338.04}, {"date": "2017-03-23", "sales": 18402.83}, {"date": "2017-03-24", "sales": 11554.4}, {"date": "2017-03-25", "sales": 10896.76}, {"date": "2017-03-26", "sales": 7356.92}, {"date": "2017-03-27", "sales": 18517.1}, {"date": "2017-03-28", "sales": 13533.92}, {"date": "2017-03-29", "sales": 9662.03}, {"date": "2017-03-30", "sales": 11172.34}, {"date": "2017-03-31", "sales": 13705.02}, {"date": "2017-04-01", "sales": 18862.37}, {"date": "2017-04-02", "sales": 10449.4}, {"date": "2017-04-03", "sales": 10300.27}, {"date": "2017-04-04", "sales": 14152.99}, {"date": "2017-04-05", "sales": 20080.09}, {"date": "2017-04-06", "sales": 20966.29}, {"date": "2017-04-07", "sales": 14605.91}, {"date": "2017-04-08", "sales": 9688.06}, {"date": "2017-04-09", "sales": 9077.65}, {"date": "2017-04-10", "sales": 13049.66}, {"date": "2017-04-11", "sales": 8400.58}, {"date": "2017-04-12", "sales": 8925.15}, {"date": "2017-04-13", "sales": 11213.93}, {"date": "2017-04-14", "sales": 7950.88}, {"date": "2017-04-15", "sales": 9225.82}, {"date": "2017-04-16", "sales": 6046.41}, {"date": "2017-04-17", "sales": 8628.01}, {"date": "2017-04-18", "sales": 23433.86}, {"date": "2017-04-19", "sales": 13527.61}, {"date": "2017-04-20", "sales": 14461.9}, {"date": "2017-04-21", "sales": 10048.39}, {"date": "2017-04-22", "sales": 14736.68}, {"date": "2017-04-23", "sales": 11506.54}, {"date": "2017-04-24", "sales": 15435.6}, {"date": "2017-04-25", "sales": 16136.78}, {"date": "2017-04-26", "sales": 18037.64}, {"date": "2017-04-27", "sales": 11475.53}, {"date": "2017-04-28", "sales": 17803.15}, {"date": "2017-04-29", "sales": 13295.69}, {"date": "2017-04-30", "sales": 9289.56}, {"date": "2017-05-01", "sales": 13923.19}, {"date": "2017-05-02", "sales": 19905.34}, {"date": "2017-05-03", "sales": 12105.77}, {"date": "2017-05-04", "sales": 15778.17}, {"date": "2017-05-05", "sales": 15902.53}, {"date": "2017-05-06", "sales": 16591.62}, {"date": "2017-05-07", "sales": 18674.86}, {"date": "2017-05-08", "sales": 18708.37}, {"date": "2017-05-09", "sales": 23487.36}, {"date": "2017-05-10", "sales": 22639.82}, {"date": "2017-05-11", "sales": 21041.73}, {"date": "2017-05-12", "sales": 13918.65}, {"date": "2017-05-13", "sales": 9772.58}, {"date": "2017-05-14", "sales": 16509.65}, {"date": "2017-05-15", "sales": 21047.98}, {"date": "2017-05-16", "sales": 24204.95}, {"date": "2017-05-17", "sales": 21127.09}, {"date": "2017-05-18", "sales": 20801.42}, {"date": "2017-05-19", "sales": 20476.48}, {"date": "2017-05-20", "sales": 12230.23}, {"date": "2017-05-21", "sales": 20063.3}, {"date": "2017-05-22", "sales": 27312.02}, {"date": "2017-05-23", "sales": 19913.85}, {"date": "2017-05-24", "sales": 26523.73}, {"date": "2017-05-25", "sales": 17383.91}, {"date": "2017-05-26", "sales": 12246.38}, {"date": "2017-05-27", "sales": 15158.26}, {"date": "2017-05-28", "sales": 11107.24}, {"date": "2017-05-29", "sales": 20620.45}, {"date": "2017-05-30", "sales": 15732.56}, {"date": "2017-05-31", "sales": 21941.91}, {"date": "2017-06-01", "sales": 21730.33}, {"date": "2017-06-02", "sales": 21013.76}, {"date": "2017-06-03", "sales": 12232.84}, {"date": "2017-06-04", "sales": 15701.85}, {"date": "2017-06-05", "sales": 25970.02}, {"date": "2017-06-06", "sales": 16124.16}, {"date": "2017-06-07", "sales": 15102.21}, {"date": "2017-06-08", "sales": 21913.61}, {"date": "2017-06-09", "sales": 18443.48}, {"date": "2017-06-10", "sales": 9467.0}, {"date": "2017-06-11", "sales": 16386.88}, {"date": "2017-06-12", "sales": 16716.1}, {"date": "2017-06-13", "sales": 16285.23}, {"date": "2017-06-14", "sales": 23184.15}, {"date": "2017-06-15", "sales": 14140.56}, {"date": "2017-06-16", "sales": 14547.83}, {"date": "2017-06-17", "sales": 12474.05}, {"date": "2017-06-18", "sales": 17556.37}, {"date": "2017-06-19", "sales": 25319.01}, {"date": "2017-06-20", "sales": 13653.9}, {"date": "2017-06-21", "sales": 7196.18}, {"date": "2017-06-22", "sales": 10159.55}, {"date": "2017-06-23", "sales": 15044.51}, {"date": "2017-06-24", "sales": 9781.5}, {"date": "2017-06-25", "sales": 19861.19}, {"date": "2017-06-26", "sales": 14631.39}, {"date": "2017-06-27", "sales": 19575.96}, {"date": "2017-06-28", "sales": 16811.26}, {"date": "2017-06-29", "sales": 14275.04}, {"date": "2017-06-30", "sales": 14750.45}, {"date": "2017-07-01", "sales": 13357.44}, {"date": "2017-07-02", "sales": 13329.83}, {"date": "2017-07-03", "sales": 17704.27}, {"date": "2017-07-04", "sales": 17626.42}, {"date": "2017-07-05", "sales": 23844.87}, {"date": "2017-07-06", "sales": 24168.19}, {"date": "2017-07-07", "sales": 15647.8}, {"date": "2017-07-08", "sales": 11897.07}, {"date": "2017-07-09", "sales": 9915.73}, {"date": "2017-07-10", "sales": 20397.34}, {"date": "2017-07-11", "sales": 22602.06}, {"date": "2017-07-12", "sales": 21757.95}, {"date": "2017-07-13", "sales": 17675.37}, {"date": "2017-07-14", "sales": 21665.78}, {"date": "2017-07-15", "sales": 13070.38}, {"date": "2017-07-16", "sales": 15085.01}, {"date": "2017-07-17", "sales": 25133.74}, {"date": "2017-07-18", "sales": 31844.61}, {"date": "2017-07-19", "sales": 19302.12}, {"date": "2017-07-20", "sales": 21031.58}, {"date": "2017-07-21", "sales": 14917.54}, {"date": "2017-07-22", "sales": 13279.2}, {"date": "2017-07-23", "sales": 13682.85}, {"date": "2017-07-24", "sales": 21300.63}, {"date": "2017-07-25", "sales": 19767.31}, {"date": "2017-07-26", "sales": 13352.49}, {"date": "2017-07-27", "sales": 18440.83}, {"date": "2017-07-28", "sales": 22607.76}, {"date": "2017-07-29", "sales": 17426.58}, {"date": "2017-07-30", "sales": 14388.6}, {"date": "2017-07-31", "sales": 20077.73}, {"date": "2017-08-01", "sales": 24807.85}, {"date": "2017-08-02", "sales": 20673.82}, {"date": "2017-08-03", "sales": 21257.46}, {"date": "2017-08-04", "sales": 21112.7}, {"date": "2017-08-05", "sales": 14282.71}, {"date": "2017-08-06", "sales": 15305.72}, {"date": "2017-08-07", "sales": 26629.34}, {"date": "2017-08-08", "sales": 21527.55}, {"date": "2017-08-09", "sales": 23298.08}, {"date": "2017-08-10", "sales": 23196.09}, {"date": "2017-08-11", "sales": 22059.17}, {"date": "2017-08-12", "sales": 14433.46}, {"date": "2017-08-13", "sales": 14373.59}, {"date": "2017-08-14", "sales": 21243.99}, {"date": "2017-08-15", "sales": 26883.57}, {"date": "2017-08-16", "sales": 24353.54}, {"date": "2017-08-17", "sales": 21116.33}, {"date": "2017-08-18", "sales": 19514.79}, {"date": "2017-08-19", "sales": 15017.0}, {"date": "2017-08-20", "sales": 14955.17}, {"date": "2017-08-21", "sales": 25168.01}, {"date": "2017-08-22", "sales": 19680.58}, {"date": "2017-08-23", "sales": 18593.79}, {"date": "2017-08-24", "sales": 15702.29}, {"date": "2017-08-25", "sales": 16589.62}, {"date": "2017-08-26", "sales": 11658.23}, {"date": "2017-08-27", "sales": 15414.31}, {"date": "2017-08-28", "sales": 24637.72}, {"date": "2017-08-29", "sales": 36458.69}, {"date": "2017-08-30", "sales": 33063.14}, {"date": "2017-08-31", "sales": 22824.05}, {"date": "2017-09-01", "sales": 31762.64}, {"date": "2017-09-02", "sales": 20215.96}, {"date": "2017-09-03", "sales": 30749.18}, {"date": "2017-09-04", "sales": 28186.68}, {"date": "2017-09-05", "sales": 24058.06}, {"date": "2017-09-06", "sales": 28254.37}, {"date": "2017-09-07", "sales": 19096.76}, {"date": "2017-09-08", "sales": 14052.14}, {"date": "2017-09-09", "sales": 17080.58}, {"date": "2017-09-10", "sales": 20041.51}, {"date": "2017-09-11", "sales": 26817.75}, {"date": "2017-09-12", "sales": 31485.63}, {"date": "2017-09-13", "sales": 31513.57}, {"date": "2017-09-14", "sales": 26057.64}, {"date": "2017-09-15", "sales": 21050.71}, {"date": "2017-09-16", "sales": 21758.71}, {"date": "2017-09-17", "sales": 22826.04}, {"date": "2017-09-18", "sales": 31138.01}, {"date": "2017-09-19", "sales": 22906.86}, {"date": "2017-09-20", "sales": 25690.71}, {"date": "2017-09-21", "sales": 21483.11}, {"date": "2017-09-22", "sales": 18108.13}, {"date": "2017-09-23", "sales": 11530.58}, {"date": "2017-09-24", "sales": 15371.22}, {"date": "2017-09-25", "sales": 20365.15}, {"date": "2017-09-26", "sales": 24567.69}, {"date": "2017-09-27", "sales": 24083.23}, {"date": "2017-09-28", "sales": 26042.47}, {"date": "2017-09-29", "sales": 31075.78}, {"date": "2017-09-30", "sales": 13706.62}, {"date": "2017-10-01", "sales": 21048.67}, {"date": "2017-10-02", "sales": 24937.45}, {"date": "2017-10-03", "sales": 29647.5}, {"date": "2017-10-04", "sales": 24518.81}, {"date": "2017-10-05", "sales": 28373.15}, {"date": "2017-10-06", "sales": 19876.14}, {"date": "2017-10-07", "sales": 17222.98}, {"date": "2017-10-08", "sales": 19424.09}, {"date": "2017-10-09", "sales": 33381.74}, {"date": "2017-10-10", "sales": 31450.93}, {"date": "2017-10-11", "sales": 21848.66}, {"date": "2017-10-12", "sales": 21724.54}, {"date": "2017-10-13", "sales": 25706.51}, {"date": "2017-10-14", "sales": 15715.4}, {"date": "2017-10-15", "sales": 21097.05}, {"date": "2017-10-16", "sales": 34432.31}, {"date": "2017-10-17", "sales": 34316.96}, {"date": "2017-10-18", "sales": 31501.86}, {"date": "2017-10-19", "sales": 26785.55}, {"date": "2017-10-20", "sales": 21436.4}, {"date": "2017-10-21", "sales": 16798.55}, {"date": "2017-10-22", "sales": 22539.73}, {"date": "2017-10-23", "sales": 25126.53}, {"date": "2017-10-24", "sales": 25676.45}, {"date": "2017-10-25", "sales": 20594.98}, {"date": "2017-10-26", "sales": 24937.54}, {"date": "2017-10-27", "sales": 23077.41}, {"date": "2017-10-28", "sales": 18741.9}, {"date": "2017-10-29", "sales": 20048.32}, {"date": "2017-10-30", "sales": 22367.97}, {"date": "2017-10-31", "sales": 26760.93}, {"date": "2017-11-01", "sales": 22029.17}, {"date": "2017-11-02", "sales": 23825.63}, {"date": "2017-11-03", "sales": 26036.15}, {"date": "2017-11-04", "sales": 22074.22}, {"date": "2017-11-05", "sales": 19815.72}, {"date": "2017-11-06", "sales": 32103.93}, {"date": "2017-11-07", "sales": 23396.09}, {"date": "2017-11-08", "sales": 22458.68}, {"date": "2017-11-09", "sales": 28045.13}, {"date": "2017-11-10", "sales": 22010.46}, {"date": "2017-11-11", "sales": 26054.42}, {"date": "2017-11-12", "sales": 25953.39}, {"date": "2017-11-13", "sales": 28630.29}, {"date": "2017-11-14", "sales": 30755.36}, {"date": "2017-11-15", "sales": 26278.57}, {"date": "2017-11-16", "sales": 32236.16}, {"date": "2017-11-17", "sales": 33589.38}, {"date": "2017-11-18", "sales": 26543.38}, {"date": "2017-11-19", "sales": 23273.6}, {"date": "2017-11-20", "sales": 49072.99}, {"date": "2017-11-21", "sales": 38506.59}, {"date": "2017-11-22", "sales": 28780.67}, {"date": "2017-11-23", "sales": 49748.15}, {"date": "2017-11-24", "sales": 175178.46}, {"date": "2017-11-25", "sales": 70683.26}, {"date": "2017-11-26", "sales": 52162.53}, {"date": "2017-11-27", "sales": 55887.39}, {"date": "2017-11-28", "sales": 55990.3}, {"date": "2017-11-29", "sales": 46164.91}, {"date": "2017-11-30", "sales": 36079.22}, {"date": "2017-12-01", "sales": 44851.78}, {"date": "2017-12-02", "sales": 35241.12}, {"date": "2017-12-03", "sales": 33702.97}, {"date": "2017-12-04", "sales": 51721.88}, {"date": "2017-12-05", "sales": 39049.39}, {"date": "2017-12-06", "sales": 44917.87}, {"date": "2017-12-07", "sales": 32437.08}, {"date": "2017-12-08", "sales": 33204.45}, {"date": "2017-12-09", "sales": 23321.18}, {"date": "2017-12-10", "sales": 27627.43}, {"date": "2017-12-11", "sales": 38433.88}, {"date": "2017-12-12", "sales": 37772.83}, {"date": "2017-12-13", "sales": 33706.35}, {"date": "2017-12-14", "sales": 29203.3}, {"date": "2017-12-15", "sales": 30506.85}, {"date": "2017-12-16", "sales": 22701.57}, {"date": "2017-12-17", "sales": 21775.65}, {"date": "2017-12-18", "sales": 33366.81}, {"date": "2017-12-19", "sales": 23852.04}, {"date": "2017-12-20", "sales": 30531.4}, {"date": "2017-12-21", "sales": 21091.47}, {"date": "2017-12-22", "sales": 16417.62}, {"date": "2017-12-23", "sales": 13952.56}, {"date": "2017-12-24", "sales": 6653.69}, {"date": "2017-12-25", "sales": 12059.38}, {"date": "2017-12-26", "sales": 23271.06}, {"date": "2017-12-27", "sales": 20625.7}, {"date": "2017-12-28", "sales": 17346.7}, {"date": "2017-12-29", "sales": 18620.09}, {"date": "2017-12-30", "sales": 15189.49}, {"date": "2017-12-31", "sales": 9924.7}, {"date": "2018-01-01", "sales": 8245.67}, {"date": "2018-01-02", "sales": 28935.99}, {"date": "2018-01-03", "sales": 35871.97}, {"date": "2018-01-04", "sales": 39116.62}, {"date": "2018-01-05", "sales": 30206.5}, {"date": "2018-01-06", "sales": 32447.81}, {"date": "2018-01-07", "sales": 32749.23}, {"date": "2018-01-08", "sales": 43919.46}, {"date": "2018-01-09", "sales": 34945.58}, {"date": "2018-01-10", "sales": 43639.98}, {"date": "2018-01-11", "sales": 45848.38}, {"date": "2018-01-12", "sales": 35877.31}, {"date": "2018-01-13", "sales": 31861.11}, {"date": "2018-01-14", "sales": 34945.43}, {"date": "2018-01-15", "sales": 44181.93}, {"date": "2018-01-16", "sales": 48922.6}, {"date": "2018-01-17", "sales": 41245.28}, {"date": "2018-01-18", "sales": 32638.34}, {"date": "2018-01-19", "sales": 32189.14}, {"date": "2018-01-20", "sales": 26659.09}, {"date": "2018-01-21", "sales": 25626.3}, {"date": "2018-01-22", "sales": 42926.4}, {"date": "2018-01-23", "sales": 39498.86}, {"date": "2018-01-24", "sales": 35946.84}, {"date": "2018-01-25", "sales": 33729.66}, {"date": "2018-01-26", "sales": 38732.83}, {"date": "2018-01-27", "sales": 24564.62}, {"date": "2018-01-28", "sales": 25641.23}, {"date": "2018-01-29", "sales": 35422.02}, {"date": "2018-01-30", "sales": 34174.42}, {"date": "2018-01-31", "sales": 37176.86}, {"date": "2018-02-01", "sales": 35169.75}, {"date": "2018-02-02", "sales": 31558.69}, {"date": "2018-02-03", "sales": 26740.48}, {"date": "2018-02-04", "sales": 27642.05}, {"date": "2018-02-05", "sales": 41183.28}, {"date": "2018-02-06", "sales": 39158.65}, {"date": "2018-02-07", "sales": 35838.49}, {"date": "2018-02-08", "sales": 31527.54}, {"date": "2018-02-09", "sales": 34627.5}, {"date": "2018-02-10", "sales": 24332.26}, {"date": "2018-02-11", "sales": 25356.65}, {"date": "2018-02-12", "sales": 27536.86}, {"date": "2018-02-13", "sales": 27425.08}, {"date": "2018-02-14", "sales": 42700.67}, {"date": "2018-02-15", "sales": 36727.52}, {"date": "2018-02-16", "sales": 31415.46}, {"date": "2018-02-17", "sales": 29049.53}, {"date": "2018-02-18", "sales": 28538.12}, {"date": "2018-02-19", "sales": 32947.12}, {"date": "2018-02-20", "sales": 42180.21}, {"date": "2018-02-21", "sales": 36890.27}, {"date": "2018-02-22", "sales": 35576.6}, {"date": "2018-02-23", "sales": 32866.43}, {"date": "2018-02-24", "sales": 27999.58}, {"date": "2018-02-25", "sales": 33900.74}, {"date": "2018-02-26", "sales": 49657.05}, {"date": "2018-02-27", "sales": 46614.43}, {"date": "2018-02-28", "sales": 51007.4}, {"date": "2018-03-01", "sales": 45237.19}, {"date": "2018-03-02", "sales": 36904.02}, {"date": "2018-03-03", "sales": 30780.48}, {"date": "2018-03-04", "sales": 35533.63}, {"date": "2018-03-05", "sales": 43688.23}, {"date": "2018-03-06", "sales": 44866.1}, {"date": "2018-03-07", "sales": 41584.0}, {"date": "2018-03-08", "sales": 33059.59}, {"date": "2018-03-09", "sales": 32245.93}, {"date": "2018-03-10", "sales": 29695.97}, {"date": "2018-03-11", "sales": 36317.38}, {"date": "2018-03-12", "sales": 35245.43}, {"date": "2018-03-13", "sales": 40303.2}, {"date": "2018-03-14", "sales": 27150.51}, {"date": "2018-03-15", "sales": 48505.73}, {"date": "2018-03-16", "sales": 37682.1}, {"date": "2018-03-17", "sales": 23539.64}, {"date": "2018-03-18", "sales": 35452.6}, {"date": "2018-03-19", "sales": 51174.55}, {"date": "2018-03-20", "sales": 42122.05}, {"date": "2018-03-21", "sales": 45667.68}, {"date": "2018-03-22", "sales": 36150.42}, {"date": "2018-03-23", "sales": 31492.42}, {"date": "2018-03-24", "sales": 27433.67}, {"date": "2018-03-25", "sales": 29948.34}, {"date": "2018-03-26", "sales": 41107.03}, {"date": "2018-03-27", "sales": 39307.06}, {"date": "2018-03-28", "sales": 31423.56}, {"date": "2018-03-29", "sales": 32832.21}, {"date": "2018-03-30", "sales": 25993.33}, {"date": "2018-03-31", "sales": 28154.19}, {"date": "2018-04-01", "sales": 33208.59}, {"date": "2018-04-02", "sales": 46569.04}, {"date": "2018-04-03", "sales": 41790.84}, {"date": "2018-04-04", "sales": 42190.71}, {"date": "2018-04-05", "sales": 41827.62}, {"date": "2018-04-06", "sales": 30713.49}, {"date": "2018-04-07", "sales": 28285.12}, {"date": "2018-04-08", "sales": 27502.17}, {"date": "2018-04-09", "sales": 55344.94}, {"date": "2018-04-10", "sales": 31879.44}, {"date": "2018-04-11", "sales": 44426.53}, {"date": "2018-04-12", "sales": 39744.35}, {"date": "2018-04-13", "sales": 34785.48}, {"date": "2018-04-14", "sales": 22305.81}, {"date": "2018-04-15", "sales": 36145.24}, {"date": "2018-04-16", "sales": 46876.41}, {"date": "2018-04-17", "sales": 39357.92}, {"date": "2018-04-18", "sales": 44845.56}, {"date": "2018-04-19", "sales": 49231.16}, {"date": "2018-04-20", "sales": 31389.13}, {"date": "2018-04-21", "sales": 22309.62}, {"date": "2018-04-22", "sales": 31803.79}, {"date": "2018-04-23", "sales": 43741.63}, {"date": "2018-04-24", "sales": 48920.64}, {"date": "2018-04-25", "sales": 46862.91}, {"date": "2018-04-26", "sales": 36424.31}, {"date": "2018-04-27", "sales": 45325.99}, {"date": "2018-04-28", "sales": 25846.43}, {"date": "2018-04-29", "sales": 22756.58}, {"date": "2018-04-30", "sales": 40467.48}, {"date": "2018-05-01", "sales": 37911.35}, {"date": "2018-05-02", "sales": 42472.0}, {"date": "2018-05-03", "sales": 47935.1}, {"date": "2018-05-04", "sales": 44708.27}, {"date": "2018-05-05", "sales": 32029.9}, {"date": "2018-05-06", "sales": 32174.89}, {"date": "2018-05-07", "sales": 60805.36}, {"date": "2018-05-08", "sales": 53989.69}, {"date": "2018-05-09", "sales": 49598.24}, {"date": "2018-05-10", "sales": 56936.61}, {"date": "2018-05-11", "sales": 43139.65}, {"date": "2018-05-12", "sales": 33775.16}, {"date": "2018-05-13", "sales": 36076.26}, {"date": "2018-05-14", "sales": 60753.87}, {"date": "2018-05-15", "sales": 49218.01}, {"date": "2018-05-16", "sales": 63957.96}, {"date": "2018-05-17", "sales": 35328.37}, {"date": "2018-05-18", "sales": 35661.18}, {"date": "2018-05-19", "sales": 28140.17}, {"date": "2018-05-20", "sales": 22624.45}, {"date": "2018-05-21", "sales": 28743.66}, {"date": "2018-05-22", "sales": 31382.44}, {"date": "2018-05-23", "sales": 20262.29}, {"date": "2018-05-24", "sales": 22206.44}, {"date": "2018-05-25", "sales": 18137.37}, {"date": "2018-05-26", "sales": 16914.09}, {"date": "2018-05-27", "sales": 14693.68}, {"date": "2018-05-28", "sales": 30114.99}, {"date": "2018-05-29", "sales": 29430.63}, {"date": "2018-05-30", "sales": 22279.18}, {"date": "2018-05-31", "sales": 27373.26}, {"date": "2018-06-01", "sales": 37282.67}, {"date": "2018-06-02", "sales": 28870.67}, {"date": "2018-06-03", "sales": 32375.8}, {"date": "2018-06-04", "sales": 33866.17}, {"date": "2018-06-05", "sales": 35864.93}, {"date": "2018-06-06", "sales": 32176.98}, {"date": "2018-06-07", "sales": 42676.38}, {"date": "2018-06-08", "sales": 31031.82}, {"date": "2018-06-09", "sales": 33831.9}, {"date": "2018-06-10", "sales": 30117.3}, {"date": "2018-06-11", "sales": 57313.28}, {"date": "2018-06-12", "sales": 46630.26}, {"date": "2018-06-13", "sales": 40557.09}, {"date": "2018-06-14", "sales": 32553.16}, {"date": "2018-06-15", "sales": 31134.14}, {"date": "2018-06-16", "sales": 28607.93}, {"date": "2018-06-17", "sales": 20657.67}, {"date": "2018-06-18", "sales": 39769.34}, {"date": "2018-06-19", "sales": 39427.64}, {"date": "2018-06-20", "sales": 34251.51}, {"date": "2018-06-21", "sales": 33152.97}, {"date": "2018-06-22", "sales": 28484.58}, {"date": "2018-06-23", "sales": 21043.65}, {"date": "2018-06-24", "sales": 29291.6}, {"date": "2018-06-25", "sales": 41024.31}, {"date": "2018-06-26", "sales": 36970.52}, {"date": "2018-06-27", "sales": 32505.93}, {"date": "2018-06-28", "sales": 37148.28}, {"date": "2018-06-29", "sales": 24857.31}, {"date": "2018-06-30", "sales": 18502.5}, {"date": "2018-07-01", "sales": 28512.39}, {"date": "2018-07-02", "sales": 29113.41}, {"date": "2018-07-03", "sales": 31209.77}, {"date": "2018-07-04", "sales": 41009.49}, {"date": "2018-07-05", "sales": 33574.03}, {"date": "2018-07-06", "sales": 21828.25}, {"date": "2018-07-07", "sales": 10942.08}, {"date": "2018-07-08", "sales": 17107.24}, {"date": "2018-07-09", "sales": 22894.0}, {"date": "2018-07-10", "sales": 21572.53}, {"date": "2018-07-11", "sales": 21278.72}, {"date": "2018-07-12", "sales": 22767.58}, {"date": "2018-07-13", "sales": 32529.4}, {"date": "2018-07-14", "sales": 25593.41}, {"date": "2018-07-15", "sales": 33876.6}, {"date": "2018-07-16", "sales": 36252.97}, {"date": "2018-07-17", "sales": 34775.59}, {"date": "2018-07-18", "sales": 48588.05}, {"date": "2018-07-19", "sales": 44557.38}, {"date": "2018-07-20", "sales": 37905.62}, {"date": "2018-07-21", "sales": 25123.69}, {"date": "2018-07-22", "sales": 30939.74}, {"date": "2018-07-23", "sales": 47195.4}, {"date": "2018-07-24", "sales": 46345.99}, {"date": "2018-07-25", "sales": 47594.66}, {"date": "2018-07-26", "sales": 41183.96}, {"date": "2018-07-27", "sales": 33017.34}, {"date": "2018-07-28", "sales": 29350.49}, {"date": "2018-07-29", "sales": 34233.33}, {"date": "2018-07-30", "sales": 44165.91}, {"date": "2018-07-31", "sales": 52768.26}, {"date": "2018-08-01", "sales": 48066.12}, {"date": "2018-08-02", "sales": 44848.39}, {"date": "2018-08-03", "sales": 48819.74}, {"date": "2018-08-04", "sales": 40237.94}, {"date": "2018-08-05", "sales": 41282.34}, {"date": "2018-08-06", "sales": 62728.22}, {"date": "2018-08-07", "sales": 55638.22}, {"date": "2018-08-08", "sales": 50372.35}, {"date": "2018-08-09", "sales": 46295.4}, {"date": "2018-08-10", "sales": 38944.43}, {"date": "2018-08-11", "sales": 30511.59}, {"date": "2018-08-12", "sales": 34260.37}, {"date": "2018-08-13", "sales": 45431.41}, {"date": "2018-08-14", "sales": 51138.5}, {"date": "2018-08-15", "sales": 52083.75}, {"date": "2018-08-16", "sales": 41691.66}, {"date": "2018-08-17", "sales": 36948.71}, {"date": "2018-08-18", "sales": 28475.76}, {"date": "2018-08-19", "sales": 29966.5}, {"date": "2018-08-20", "sales": 39075.89}, {"date": "2018-08-21", "sales": 30773.19}, {"date": "2018-08-22", "sales": 24203.62}, {"date": "2018-08-23", "sales": 19540.56}, {"date": "2018-08-24", "sales": 11090.53}, {"date": "2018-08-25", "sales": 11737.76}, {"date": "2018-08-26", "sales": 9333.16}, {"date": "2018-08-27", "sales": 6111.61}, {"date": "2018-08-28", "sales": 4121.22}, {"date": "2018-08-29", "sales": 1762.7}], "topStates": [{"state": "SP", "sales": 5769703.15}, {"state": "RJ", "sales": 2055401.57}, {"state": "MG", "sales": 1818891.67}, {"state": "RS", "sales": 861472.79}, {"state": "PR", "sales": 781708.8}, {"state": "SC", "sales": 595127.78}, {"state": "BA", "sales": 591137.81}, {"state": "DF", "sales": 346123.35}], "topCategories": [{"category": "Health Beauty", "sales": 1412089.53}, {"category": "Watches Gifts", "sales": 1264333.12}, {"category": "Bed Bath Table", "sales": 1225209.26}, {"category": "Sports Leisure", "sales": 1118256.91}, {"category": "Computers Accessories", "sales": 1032723.77}, {"category": "Furniture Decor", "sales": 880329.92}, {"category": "Housewares", "sales": 758392.25}, {"category": "Cool Stuff", "sales": 691680.89}], "customers": [{"id": "0a0a9211", "city": "Rio De Janeiro", "state": "RJ", "orders": 1, "totalSpent": 13664.08}, {"id": "da122df9", "city": "Araruama", "state": "RJ", "orders": 2, "totalSpent": 7571.63}, {"id": "763c8b1c", "city": "Vila Velha", "state": "ES", "orders": 1, "totalSpent": 7274.88}, {"id": "dc4802a7", "city": "Campo Grande", "state": "MS", "orders": 1, "totalSpent": 6929.31}, {"id": "459bef48", "city": "Vitoria", "state": "ES", "orders": 1, "totalSpent": 6922.21}, {"id": "ff4159b9", "city": "Marilia", "state": "SP", "orders": 1, "totalSpent": 6726.66}, {"id": "4007669d", "city": "Divinopolis", "state": "MG", "orders": 1, "totalSpent": 6081.54}, {"id": "eebb5dda", "city": "Maua", "state": "SP", "orders": 1, "totalSpent": 4764.34}, {"id": "48e1ac10", "city": "Joao Pessoa", "state": "PB", "orders": 1, "totalSpent": 4681.78}, {"id": "c8460e42", "city": "Porto Alegre", "state": "RS", "orders": 4, "totalSpent": 4655.88}, {"id": "edde2314", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 4513.32}, {"id": "a229eba7", "city": "Niteroi", "state": "RJ", "orders": 1, "totalSpent": 4445.5}, {"id": "edf81e1f", "city": "Brasilia", "state": "DF", "orders": 1, "totalSpent": 4194.76}, {"id": "fa562ef2", "city": "Bom Jesus Do Galho", "state": "MG", "orders": 1, "totalSpent": 4175.26}, {"id": "ca27f3da", "city": "Nova Lima", "state": "MG", "orders": 1, "totalSpent": 4163.51}, {"id": "5e713be0", "city": "Belem", "state": "PA", "orders": 1, "totalSpent": 4042.74}, {"id": "58483a1c", "city": "Jundiai", "state": "SP", "orders": 1, "totalSpent": 4034.44}, {"id": "011875f0", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 4016.91}, {"id": "f0767ae7", "city": "Rio De Janeiro", "state": "RJ", "orders": 1, "totalSpent": 3979.55}, {"id": "bc5e2509", "city": "Para De Minas", "state": "MG", "orders": 1, "totalSpent": 3826.8}, {"id": "3fec1a05", "city": "Recife", "state": "PE", "orders": 1, "totalSpent": 3792.59}, {"id": "5d09b0d8", "city": "Brasilia", "state": "DF", "orders": 1, "totalSpent": 3736.22}, {"id": "931eabdf", "city": "Gaspar", "state": "SC", "orders": 1, "totalSpent": 3666.42}, {"id": "03796b63", "city": "Brasilia", "state": "DF", "orders": 1, "totalSpent": 3602.47}, {"id": "59d66d72", "city": "Sao Paulo", "state": "SP", "orders": 2, "totalSpent": 3559.99}, {"id": "2c3b08cf", "city": "Presidente Prudente", "state": "SP", "orders": 1, "totalSpent": 3526.46}, {"id": "95a74460", "city": "Joao Pessoa", "state": "PB", "orders": 1, "totalSpent": 3406.47}, {"id": "76a08544", "city": "Luis Eduardo Magalhaes", "state": "BA", "orders": 1, "totalSpent": 3358.24}, {"id": "ce3fe361", "city": "Belo Horizonte", "state": "MG", "orders": 1, "totalSpent": 3351.35}, {"id": "7a96eb0a", "city": "Santa Maria", "state": "RS", "orders": 1, "totalSpent": 3297.4}, {"id": "9b11e010", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 3256.14}, {"id": "adfa1cab", "city": "Campo Novo Do Parecis", "state": "MT", "orders": 1, "totalSpent": 3242.84}, {"id": "bbeb9077", "city": "Gaspar", "state": "SC", "orders": 1, "totalSpent": 3209.72}, {"id": "1b769036", "city": "Sao Luis", "state": "MA", "orders": 1, "totalSpent": 3195.74}, {"id": "6f00d356", "city": "Trindade", "state": "PE", "orders": 1, "totalSpent": 3184.55}, {"id": "46450c74", "city": "Florianopolis", "state": "SC", "orders": 1, "totalSpent": 3184.34}, {"id": "53fb3435", "city": "Divinopolis", "state": "MG", "orders": 1, "totalSpent": 3155.82}, {"id": "c6111f70", "city": "Angra Dos Reis", "state": "RJ", "orders": 1, "totalSpent": 3126.5}, {"id": "895617ab", "city": "Curitiba", "state": "PR", "orders": 1, "totalSpent": 3126.5}, {"id": "be825ddd", "city": "Salvador", "state": "BA", "orders": 1, "totalSpent": 3122.72}, {"id": "f886a3f4", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 3076.13}, {"id": "ff0ae986", "city": "Eunapolis", "state": "BA", "orders": 1, "totalSpent": 3048.27}, {"id": "0f75637a", "city": "Campo Grande", "state": "MS", "orders": 1, "totalSpent": 3044.12}, {"id": "2ae8173a", "city": "Varginha", "state": "MG", "orders": 1, "totalSpent": 3042.36}, {"id": "6172bd5b", "city": "Rio De Janeiro", "state": "RJ", "orders": 1, "totalSpent": 3041.73}, {"id": "ea984b06", "city": "Monte Alegre Do Sul", "state": "SP", "orders": 1, "totalSpent": 3024.08}, {"id": "ef8d54b3", "city": "Rio De Janeiro", "state": "RJ", "orders": 1, "totalSpent": 3018.6}, {"id": "ee2bb06c", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 3016.01}, {"id": "ae04948a", "city": "Salvador", "state": "BA", "orders": 1, "totalSpent": 3009.53}, {"id": "4683ad12", "city": "Joinville", "state": "SC", "orders": 1, "totalSpent": 3005.06}, {"id": "129bfc16", "city": "Tubarao", "state": "SC", "orders": 1, "totalSpent": 2960.05}, {"id": "d9f8d6be", "city": "Ourinhos", "state": "SP", "orders": 1, "totalSpent": 2938.17}, {"id": "5599df2e", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 2913.48}, {"id": "fff5eb49", "city": "Campina Grande", "state": "PB", "orders": 1, "totalSpent": 2844.96}, {"id": "c38b132f", "city": "Divinopolis", "state": "MG", "orders": 1, "totalSpent": 2838.22}, {"id": "8ad6fdb3", "city": "Brasilia", "state": "DF", "orders": 1, "totalSpent": 2828.42}, {"id": "c21e93b1", "city": "Mandaguacu", "state": "PR", "orders": 1, "totalSpent": 2827.0}, {"id": "25bedfc6", "city": "Bertioga", "state": "SP", "orders": 1, "totalSpent": 2818.74}, {"id": "030a810e", "city": "Jatai", "state": "GO", "orders": 1, "totalSpent": 2794.5}, {"id": "34ff67eb", "city": "Sao Paulo", "state": "SP", "orders": 1, "totalSpent": 2787.87}], "orders": [{"id": "35a972d7", "date": "2018-08-29", "state": "SP", "amount": 93.75, "status": "delivered"}, {"id": "03ef5ded", "date": "2018-08-29", "state": "SP", "amount": 33.23, "status": "delivered"}, {"id": "16862640", "date": "2018-08-29", "state": "MG", "amount": 61.29, "status": "delivered"}, {"id": "0b223d92", "date": "2018-08-29", "state": "PR", "amount": 510.96, "status": "delivered"}, {"id": "52018484", "date": "2018-08-29", "state": "SP", "amount": 73.1, "status": "delivered"}, {"id": "d03ca98f", "date": "2018-08-29", "state": "SP", "amount": 119.42, "status": "delivered"}, {"id": "d70442bc", "date": "2018-08-29", "state": "SP", "amount": 14.29, "status": "delivered"}, {"id": "912859fe", "date": "2018-08-29", "state": "SP", "amount": 178.25, "status": "delivered"}, {"id": "fb393211", "date": "2018-08-29", "state": "SP", "amount": 106.95, "status": "delivered"}, {"id": "bee12e86", "date": "2018-08-29", "state": "SP", "amount": 497.25, "status": "delivered"}, {"id": "c84d8855", "date": "2018-08-29", "state": "SP", "amount": 74.21, "status": "delivered"}, {"id": "4c867c2a", "date": "2018-08-28", "state": "SP", "amount": 38.36, "status": "delivered"}, {"id": "e7c290bf", "date": "2018-08-28", "state": "SP", "amount": 98.04, "status": "delivered"}, {"id": "dbb786f8", "date": "2018-08-28", "state": "SP", "amount": 161.97, "status": "delivered"}, {"id": "3064071c", "date": "2018-08-28", "state": "RJ", "amount": 27.46, "status": "delivered"}, {"id": "00b44ba3", "date": "2018-08-28", "state": "SP", "amount": 67.58, "status": "delivered"}, {"id": "cb9628da", "date": "2018-08-28", "state": "SP", "amount": 712.9, "status": "delivered"}, {"id": "bda15d43", "date": "2018-08-28", "state": "SP", "amount": 128.99, "status": "delivered"}, {"id": "d99a07d0", "date": "2018-08-28", "state": "SP", "amount": 111.62, "status": "delivered"}, {"id": "d4fae577", "date": "2018-08-28", "state": "SP", "amount": 139.42, "status": "delivered"}, {"id": "20db59f6", "date": "2018-08-28", "state": "RJ", "amount": 185.82, "status": "delivered"}, {"id": "6d6783e9", "date": "2018-08-28", "state": "SP", "amount": 37.37, "status": "delivered"}, {"id": "141d7ee9", "date": "2018-08-28", "state": "SP", "amount": 38.37, "status": "delivered"}, {"id": "0ac69790", "date": "2018-08-28", "state": "SP", "amount": 14.89, "status": "delivered"}, {"id": "ab7a53a8", "date": "2018-08-28", "state": "SP", "amount": 259.81, "status": "delivered"}, {"id": "93d7e1f0", "date": "2018-08-28", "state": "SP", "amount": 216.58, "status": "delivered"}, {"id": "986983dd", "date": "2018-08-28", "state": "SP", "amount": 260.5, "status": "delivered"}, {"id": "2c1f8fd9", "date": "2018-08-28", "state": "SP", "amount": 58.36, "status": "delivered"}, {"id": "9344079d", "date": "2018-08-28", "state": "PR", "amount": 188.13, "status": "delivered"}, {"id": "c59712a9", "date": "2018-08-28", "state": "SP", "amount": 66.67, "status": "delivered"}, {"id": "d2ce2764", "date": "2018-08-28", "state": "SP", "amount": 120.93, "status": "delivered"}, {"id": "f9e254c5", "date": "2018-08-28", "state": "SP", "amount": 27.29, "status": "delivered"}, {"id": "dd7fbf8b", "date": "2018-08-28", "state": "RS", "amount": 126.63, "status": "delivered"}, {"id": "dec9169d", "date": "2018-08-28", "state": "SP", "amount": 65.53, "status": "delivered"}, {"id": "7b4f660a", "date": "2018-08-28", "state": "SP", "amount": 21.89, "status": "delivered"}, {"id": "d0139576", "date": "2018-08-28", "state": "SP", "amount": 160.12, "status": "delivered"}, {"id": "a305557a", "date": "2018-08-28", "state": "SP", "amount": 75.46, "status": "delivered"}, {"id": "a5faf579", "date": "2018-08-28", "state": "SP", "amount": 19.39, "status": "delivered"}, {"id": "18995da0", "date": "2018-08-28", "state": "RJ", "amount": 66.03, "status": "delivered"}, {"id": "576466ec", "date": "2018-08-28", "state": "SP", "amount": 26.38, "status": "delivered"}, {"id": "b0abfb39", "date": "2018-08-28", "state": "SP", "amount": 47.44, "status": "delivered"}, {"id": "1776f9cc", "date": "2018-08-28", "state": "SP", "amount": 82.14, "status": "delivered"}, {"id": "b18f96d9", "date": "2018-08-28", "state": "SP", "amount": 38.37, "status": "delivered"}, {"id": "652c3ffc", "date": "2018-08-28", "state": "SP", "amount": 37.26, "status": "delivered"}, {"id": "d4e25275", "date": "2018-08-28", "state": "SP", "amount": 189.32, "status": "delivered"}, {"id": "b669dc37", "date": "2018-08-28", "state": "SP", "amount": 49.45, "status": "delivered"}, {"id": "f4a89254", "date": "2018-08-28", "state": "SP", "amount": 22.29, "status": "delivered"}, {"id": "0c1f1a05", "date": "2018-08-28", "state": "SP", "amount": 22.29, "status": "delivered"}, {"id": "71b4480b", "date": "2018-08-28", "state": "SP", "amount": 22.38, "status": "delivered"}, {"id": "3e726773", "date": "2018-08-28", "state": "SP", "amount": 87.79, "status": "delivered"}, {"id": "d5cce452", "date": "2018-08-27", "state": "MG", "amount": 59.38, "status": "delivered"}, {"id": "c941ad89", "date": "2018-08-27", "state": "SP", "amount": 33.34, "status": "delivered"}, {"id": "266e6e41", "date": "2018-08-27", "state": "PR", "amount": 207.6, "status": "delivered"}, {"id": "68dd7c23", "date": "2018-08-27", "state": "SP", "amount": 50.45, "status": "delivered"}, {"id": "c469458d", "date": "2018-08-27", "state": "SP", "amount": 57.1, "status": "delivered"}, {"id": "e41e7842", "date": "2018-08-27", "state": "SP", "amount": 100.86, "status": "delivered"}, {"id": "24ac51b0", "date": "2018-08-27", "state": "SP", "amount": 35.42, "status": "delivered"}, {"id": "21cb1595", "date": "2018-08-27", "state": "SP", "amount": 27.6, "status": "delivered"}, {"id": "06914a88", "date": "2018-08-27", "state": "SP", "amount": 175.41, "status": "delivered"}, {"id": "c89cc188", "date": "2018-08-27", "state": "SP", "amount": 301.8, "status": "delivered"}, {"id": "993d5d78", "date": "2018-08-27", "state": "PR", "amount": 71.01, "status": "delivered"}, {"id": "eeeebba4", "date": "2018-08-27", "state": "SP", "amount": 93.86, "status": "delivered"}, {"id": "a0000671", "date": "2018-08-27", "state": "SP", "amount": 71.08, "status": "delivered"}, {"id": "0785459f", "date": "2018-08-27", "state": "SP", "amount": 37.46, "status": "delivered"}, {"id": "a966954f", "date": "2018-08-27", "state": "SP", "amount": 59.0, "status": "delivered"}, {"id": "d265e211", "date": "2018-08-27", "state": "SP", "amount": 41.5, "status": "delivered"}, {"id": "9aa39389", "date": "2018-08-27", "state": "SP", "amount": 106.93, "status": "delivered"}, {"id": "734fd23f", "date": "2018-08-27", "state": "SP", "amount": 47.44, "status": "delivered"}, {"id": "bd2c2c3a", "date": "2018-08-27", "state": "SP", "amount": 103.83, "status": "delivered"}, {"id": "56610fa8", "date": "2018-08-27", "state": "SP", "amount": 46.52, "status": "delivered"}, {"id": "05d46826", "date": "2018-08-27", "state": "SP", "amount": 61.36, "status": "delivered"}, {"id": "fa0c6595", "date": "2018-08-27", "state": "SP", "amount": 31.18, "status": "delivered"}, {"id": "e6f6345c", "date": "2018-08-27", "state": "SP", "amount": 37.46, "status": "delivered"}, {"id": "00eead1d", "date": "2018-08-27", "state": "SP", "amount": 98.26, "status": "delivered"}, {"id": "e39b1c05", "date": "2018-08-27", "state": "SC", "amount": 41.52, "status": "delivered"}, {"id": "d543b0fe", "date": "2018-08-27", "state": "SP", "amount": 71.18, "status": "delivered"}, {"id": "2812dbf4", "date": "2018-08-27", "state": "SP", "amount": 107.09, "status": "delivered"}, {"id": "57d0641d", "date": "2018-08-27", "state": "SP", "amount": 115.81, "status": "delivered"}, {"id": "28e7be9f", "date": "2018-08-27", "state": "SP", "amount": 44.28, "status": "delivered"}, {"id": "e91a3bc1", "date": "2018-08-27", "state": "SP", "amount": 53.48, "status": "delivered"}], "testPredictions": [{"date": "2018-05-31", "actual": 27373.26, "predicted": 22180.07}, {"date": "2018-06-01", "actual": 37282.67, "predicted": 19809.11}, {"date": "2018-06-02", "actual": 28870.67, "predicted": 21515.35}, {"date": "2018-06-03", "actual": 32375.8, "predicted": 19663.97}, {"date": "2018-06-04", "actual": 33866.17, "predicted": 29826.01}, {"date": "2018-06-05", "actual": 35864.93, "predicted": 31079.41}, {"date": "2018-06-06", "actual": 32176.98, "predicted": 30998.18}, {"date": "2018-06-07", "actual": 42676.38, "predicted": 26083.24}, {"date": "2018-06-08", "actual": 31031.82, "predicted": 30620.15}, {"date": "2018-06-09", "actual": 33831.9, "predicted": 21479.38}, {"date": "2018-06-10", "actual": 30117.3, "predicted": 27579.24}, {"date": "2018-06-11", "actual": 57313.28, "predicted": 29582.5}, {"date": "2018-06-12", "actual": 46630.26, "predicted": 40449.16}, {"date": "2018-06-13", "actual": 40557.09, "predicted": 34305.2}, {"date": "2018-06-14", "actual": 32553.16, "predicted": 36962.52}, {"date": "2018-06-15", "actual": 31134.14, "predicted": 28824.63}, {"date": "2018-06-16", "actual": 28607.93, "predicted": 24553.13}, {"date": "2018-06-17", "actual": 20657.67, "predicted": 24782.08}, {"date": "2018-06-18", "actual": 39769.34, "predicted": 28677.97}, {"date": "2018-06-19", "actual": 39427.64, "predicted": 34727.03}, {"date": "2018-06-20", "actual": 34251.51, "predicted": 29968.19}, {"date": "2018-06-21", "actual": 33152.97, "predicted": 29254.29}, {"date": "2018-06-22", "actual": 28484.58, "predicted": 26792.43}, {"date": "2018-06-23", "actual": 21043.65, "predicted": 21377.22}, {"date": "2018-06-24", "actual": 29291.6, "predicted": 19981.15}, {"date": "2018-06-25", "actual": 41024.31, "predicted": 30035.35}, {"date": "2018-06-26", "actual": 36970.52, "predicted": 32936.59}, {"date": "2018-06-27", "actual": 32505.93, "predicted": 30014.01}, {"date": "2018-06-28", "actual": 37148.28, "predicted": 29848.91}, {"date": "2018-06-29", "actual": 24857.31, "predicted": 28783.41}, {"date": "2018-06-30", "actual": 18502.5, "predicted": 18381.47}, {"date": "2018-07-01", "actual": 28512.39, "predicted": 21237.83}, {"date": "2018-07-02", "actual": 29113.41, "predicted": 29713.15}, {"date": "2018-07-03", "actual": 31209.77, "predicted": 28438.14}, {"date": "2018-07-04", "actual": 41009.49, "predicted": 27157.2}, {"date": "2018-07-05", "actual": 33574.03, "predicted": 31769.0}, {"date": "2018-07-06", "actual": 21828.25, "predicted": 26904.03}, {"date": "2018-07-07", "actual": 10942.08, "predicted": 17861.01}, {"date": "2018-07-08", "actual": 17107.24, "predicted": 18199.16}, {"date": "2018-07-09", "actual": 22894.0, "predicted": 22842.48}, {"date": "2018-07-10", "actual": 21572.53, "predicted": 25103.72}, {"date": "2018-07-11", "actual": 21278.72, "predicted": 23930.83}, {"date": "2018-07-12", "actual": 22767.58, "predicted": 21599.46}, {"date": "2018-07-13", "actual": 32529.4, "predicted": 19062.97}, {"date": "2018-07-14", "actual": 25593.41, "predicted": 18001.98}, {"date": "2018-07-15", "actual": 33876.6, "predicted": 18537.83}, {"date": "2018-07-16", "actual": 36252.97, "predicted": 28149.81}, {"date": "2018-07-17", "actual": 34775.59, "predicted": 29464.41}, {"date": "2018-07-18", "actual": 48588.05, "predicted": 30628.27}, {"date": "2018-07-19", "actual": 44557.38, "predicted": 34310.44}, {"date": "2018-07-20", "actual": 37905.62, "predicted": 32484.87}, {"date": "2018-07-21", "actual": 25123.69, "predicted": 27041.72}, {"date": "2018-07-22", "actual": 30939.74, "predicted": 26026.03}, {"date": "2018-07-23", "actual": 47195.4, "predicted": 32603.1}, {"date": "2018-07-24", "actual": 46345.99, "predicted": 35859.54}, {"date": "2018-07-25", "actual": 47594.66, "predicted": 34838.0}, {"date": "2018-07-26", "actual": 41183.96, "predicted": 37563.85}, {"date": "2018-07-27", "actual": 33017.34, "predicted": 34703.44}, {"date": "2018-07-28", "actual": 29350.49, "predicted": 25617.62}, {"date": "2018-07-29", "actual": 34233.33, "predicted": 26973.06}, {"date": "2018-07-30", "actual": 44165.91, "predicted": 34109.99}, {"date": "2018-07-31", "actual": 52768.26, "predicted": 36503.92}, {"date": "2018-08-01", "actual": 48066.12, "predicted": 39467.11}, {"date": "2018-08-02", "actual": 44848.39, "predicted": 39265.56}, {"date": "2018-08-03", "actual": 48819.74, "predicted": 37566.48}, {"date": "2018-08-04", "actual": 40237.94, "predicted": 35818.98}, {"date": "2018-08-05", "actual": 41282.34, "predicted": 33208.99}, {"date": "2018-08-06", "actual": 62728.22, "predicted": 39822.4}, {"date": "2018-08-07", "actual": 55638.22, "predicted": 47111.11}, {"date": "2018-08-08", "actual": 50372.35, "predicted": 43400.47}, {"date": "2018-08-09", "actual": 46295.4, "predicted": 43595.85}, {"date": "2018-08-10", "actual": 38944.43, "predicted": 41607.73}, {"date": "2018-08-11", "actual": 30511.59, "predicted": 32271.84}, {"date": "2018-08-12", "actual": 34260.37, "predicted": 30863.04}, {"date": "2018-08-13", "actual": 45431.41, "predicted": 38064.61}, {"date": "2018-08-14", "actual": 51138.5, "predicted": 39560.43}, {"date": "2018-08-15", "actual": 52083.75, "predicted": 38912.32}, {"date": "2018-08-16", "actual": 41691.66, "predicted": 40773.25}, {"date": "2018-08-17", "actual": 36948.71, "predicted": 36831.32}, {"date": "2018-08-18", "actual": 28475.76, "predicted": 30849.61}, {"date": "2018-08-19", "actual": 29966.5, "predicted": 28485.34}, {"date": "2018-08-20", "actual": 39075.89, "predicted": 33820.53}, {"date": "2018-08-21", "actual": 30773.19, "predicted": 36341.49}, {"date": "2018-08-22", "actual": 24203.62, "predicted": 30988.12}, {"date": "2018-08-23", "actual": 19540.56, "predicted": 26918.69}, {"date": "2018-08-24", "actual": 11090.53, "predicted": 20502.22}, {"date": "2018-08-25", "actual": 11737.76, "predicted": 14099.08}, {"date": "2018-08-26", "actual": 9333.16, "predicted": 18133.1}, {"date": "2018-08-27", "actual": 6111.61, "predicted": 22141.81}, {"date": "2018-08-28", "actual": 4121.22, "predicted": 19670.85}, {"date": "2018-08-29", "actual": 1762.7, "predicted": 14015.92}], "forecast": [{"date": "2018-08-30", "forecast": 9564.45}, {"date": "2018-08-31", "forecast": 8959.73}, {"date": "2018-09-01", "forecast": 8289.5}, {"date": "2018-09-02", "forecast": 9428.29}, {"date": "2018-09-03", "forecast": 11715.54}, {"date": "2018-09-04", "forecast": 14662.4}, {"date": "2018-09-05", "forecast": 14969.36}, {"date": "2018-09-06", "forecast": 14825.83}, {"date": "2018-09-07", "forecast": 13986.96}, {"date": "2018-09-08", "forecast": 12994.4}, {"date": "2018-09-09", "forecast": 14266.03}, {"date": "2018-09-10", "forecast": 18346.6}, {"date": "2018-09-11", "forecast": 21521.57}, {"date": "2018-09-12", "forecast": 21869.61}], "modelComparison": [{"model": "MLP Neural Network", "mae": 6974.04, "rmse": 8825.55}, {"model": "Naive Persistence Baseline", "mae": 6432.68, "rmse": 7970.45}], "errorTop10": [{"date": "2018-06-11", "actual": 57313.28, "predicted": 29582.5, "error": -27730.78}, {"date": "2018-08-06", "actual": 62728.22, "predicted": 39822.4, "error": -22905.82}, {"date": "2018-07-18", "actual": 48588.05, "predicted": 30628.27, "error": -17959.78}, {"date": "2018-06-01", "actual": 37282.67, "predicted": 19809.11, "error": -17473.56}, {"date": "2018-06-07", "actual": 42676.38, "predicted": 26083.24, "error": -16593.13}, {"date": "2018-07-31", "actual": 52768.26, "predicted": 36503.92, "error": -16264.34}, {"date": "2018-08-27", "actual": 6111.61, "predicted": 22141.81, "error": 16030.2}, {"date": "2018-08-28", "actual": 4121.22, "predicted": 19670.85, "error": 15549.63}, {"date": "2018-07-15", "actual": 33876.6, "predicted": 18537.83, "error": -15338.77}, {"date": "2018-07-23", "actual": 47195.4, "predicted": 32603.1, "error": -14592.29}], "modelStats": {"mlpMae": 6974.04, "baselineMae": 6432.68, "mlpRmse": 8825.55, "baselineRmse": 7970.45, "improvementPct": -8.42, "forecastTotal": 195400.27, "forecastMean": 13957.16, "trendPct": 51.84}}</script>
+<script>
+(function(){
+  "use strict";
+  var DATA = JSON.parse(document.getElementById('dashboard-data').textContent);
+
+  // ---------- theme toggle ----------
+  var root = document.documentElement;
+  var toggle = document.getElementById('themeToggle');
+  function applyThemeLabel(){
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    toggle.textContent = dark ? 'Light mode' : 'Dark mode';
+  }
+  try {
+    var saved = localStorage.getItem('sp-theme');
+    if (saved) root.setAttribute('data-theme', saved);
+  } catch(e){}
+  applyThemeLabel();
+  toggle.addEventListener('click', function(){
+    var isDark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var next = isDark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('sp-theme', next); } catch(e){}
+    applyThemeLabel();
+    redrawAllCharts();
+  });
+
+  // ---------- tabs ----------
+  var tabs = document.getElementById('tabs');
+  tabs.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-view]');
+    if (!btn) return;
+    Array.prototype.forEach.call(tabs.querySelectorAll('button'), function(b){ b.setAttribute('aria-selected', b === btn ? 'true' : 'false'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.view'), function(v){ v.classList.remove('active'); });
+    document.getElementById('view-' + btn.dataset.view).classList.add('active');
+  });
+
+  // ---------- helpers ----------
+  function fmtMoney(n){
+    if (n >= 1000000) return '$' + (n/1000000).toFixed(2) + 'M';
+    if (n >= 1000) return '$' + (n/1000).toFixed(1) + 'k';
+    return '$' + n.toFixed(2);
+  }
+  function fmtMoneyFull(n){ return '$' + n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function fmtInt(n){ return n.toLocaleString(); }
+  function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  // ---------- KPIs ----------
+  document.getElementById('kpiSales').textContent = fmtMoney(DATA.summary.totalSales);
+  document.getElementById('kpiOrders').textContent = fmtInt(DATA.summary.orders);
+  document.getElementById('kpiCustomers').textContent = fmtInt(DATA.summary.customers);
+  document.getElementById('kpiAvg').textContent = '$' + DATA.summary.avgOrder.toFixed(2);
+  document.getElementById('kpiRepeat').textContent = DATA.summary.repeatRate.toFixed(1) + '%';
+
+  var hist = DATA.historicalDailySales;
+  document.getElementById('histRange').textContent = hist[0].date + ' → ' + hist[hist.length-1].date + ' · ' + hist.length + ' days';
+
+  function renderBarList(containerId, rows, key, labelKey, color){
+    var max = Math.max.apply(null, rows.map(function(r){ return r[key]; }));
+    var html = rows.map(function(r){
+      var pct = (r[key]/max*100).toFixed(1);
+      return '<div class="bar-row"><div class="name" title="'+r[labelKey]+'">'+r[labelKey]+'</div>' +
+        '<div class="track"><div class="fill" style="width:'+pct+'%;background:'+color+'"></div></div>' +
+        '<div class="val tabular">'+fmtMoney(r[key])+'</div></div>';
+    }).join('');
+    document.getElementById(containerId).innerHTML = html;
+  }
+  renderBarList('topStatesList', DATA.topStates, 'sales', 'state', 'var(--series-1)');
+  renderBarList('topCategoriesList', DATA.topCategories, 'sales', 'category', 'var(--series-2)');
+
+  // ---------- forecast tab ----------
+  var fc = DATA.forecast;
+  document.getElementById('forecastNote').textContent = fc[0].date + ' → ' + fc[fc.length-1].date;
+  document.getElementById('forecastTable').querySelector('tbody').innerHTML = fc.map(function(r){
+    return '<tr><td>'+r.date+'</td><td class="tabular">'+fmtMoneyFull(r.forecast)+'</td></tr>';
+  }).join('');
+
+  // ---------- model tab ----------
+  var ms = DATA.modelStats;
+  document.getElementById('statMlpMae').textContent = fmtMoney(ms.mlpMae);
+  document.getElementById('statBaseMae').textContent = fmtMoney(ms.baselineMae);
+  document.getElementById('statMlpRmse').textContent = fmtMoney(ms.mlpRmse);
+  document.getElementById('statBaseRmse').textContent = fmtMoney(ms.baselineRmse);
+
+  var improved = ms.improvementPct > 0;
+  document.getElementById('modelBadge').innerHTML =
+    '<div class="badge-warn"><span class="pill ' + (improved?'up':'down') + '">' +
+    (improved ? '▲ ' : '▼ ') + Math.abs(ms.improvementPct).toFixed(1) + '%</span>' +
+    '<span>' + (improved
+      ? 'The MLP improves MAE over the naive persistence baseline by <b>'+Math.abs(ms.improvementPct).toFixed(1)+'%</b>.'
+      : 'The MLP does <b>not</b> beat the naive persistence baseline on MAE (currently <b>'+Math.abs(ms.improvementPct).toFixed(1)+'% worse</b>). Consider tuning features or the model before relying on it in production.')
+    + '</span></div>';
+
+  document.getElementById('errorTable').querySelector('tbody').innerHTML = DATA.errorTop10.map(function(r){
+    return '<tr><td>'+r.date+'</td><td class="tabular">'+fmtMoneyFull(r.actual)+'</td><td class="tabular">'+fmtMoneyFull(r.predicted)+'</td>' +
+      '<td class="tabular" style="color:'+(r.error<0?'var(--critical)':'var(--good)')+'">'+(r.error>0?'+':'')+r.error.toFixed(2)+'</td></tr>';
+  }).join('');
+
+  // ---------- customers / orders tabs ----------
+  document.getElementById('customersTable').querySelector('tbody').innerHTML = DATA.customers.map(function(c){
+    return '<tr><td>'+c.id+'…</td><td>'+c.city+'</td><td>'+c.state+'</td><td class="tabular">'+c.orders+'</td><td class="tabular">'+fmtMoneyFull(c.totalSpent)+'</td></tr>';
+  }).join('');
+  document.getElementById('ordersTable').querySelector('tbody').innerHTML = DATA.orders.map(function(o){
+    return '<tr><td>'+o.id+'…</td><td>'+o.date+'</td><td>'+o.state+'</td><td class="tabular">'+fmtMoneyFull(o.amount)+'</td><td><span class="pill up">'+o.status+'</span></td></tr>';
+  }).join('');
+
+  // ---------- charts ----------
+  var charts = {};
+  function baseGridColor(){ return cssVar('--border'); }
+  function baseTextColor(){ return cssVar('--text-secondary'); }
+
+  function makeLine(ctxId, labels, datasets, opts){
+    var ctx = document.getElementById(ctxId);
+    if (charts[ctxId]) charts[ctxId].destroy();
+    charts[ctxId] = new Chart(ctx, {
+      type:'line',
+      data:{ labels: labels, datasets: datasets },
+      options: Object.assign({
+        responsive:true, maintainAspectRatio:false,
+        interaction:{ mode:'index', intersect:false },
+        plugins:{ legend:{ display:false }, tooltip:{ mode:'index', intersect:false } },
+        scales:{
+          x:{ ticks:{ color:baseTextColor(), maxTicksLimit:8, autoSkip:true }, grid:{ display:false } },
+          y:{ ticks:{ color:baseTextColor(), callback:function(v){ return fmtMoney(v); } }, grid:{ color:baseGridColor() } }
+        }
+      }, opts || {})
+    });
+  }
+  function makeBar(ctxId, labels, datasets, opts){
+    var ctx = document.getElementById(ctxId);
+    if (charts[ctxId]) charts[ctxId].destroy();
+    charts[ctxId] = new Chart(ctx, {
+      type:'bar',
+      data:{ labels: labels, datasets: datasets },
+      options: Object.assign({
+        responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ display: datasets.length>1, labels:{ color:baseTextColor() } } },
+        scales:{
+          x:{ ticks:{ color:baseTextColor() }, grid:{ display:false } },
+          y:{ ticks:{ color:baseTextColor(), callback:function(v){ return fmtMoney(v); } }, grid:{ color:baseGridColor() } }
+        }
+      }, opts || {})
+    });
+  }
+
+  function drawHistorical(){
+    var labels = hist.map(function(d){ return d.date; });
+    var s1 = cssVar('--series-1');
+    makeLine('chartHistorical', labels, [{
+      label:'Daily sales', data: hist.map(function(d){ return d.sales; }),
+      borderColor: s1, backgroundColor: s1 + '22', borderWidth:2, pointRadius:0, fill:true, tension:.15
+    }]);
+  }
+  function drawTest(){
+    var tp = DATA.testPredictions;
+    var labels = tp.map(function(d){ return d.date; });
+    var grey = cssVar('--text-tertiary');
+    var s1 = cssVar('--series-1');
+    makeLine('chartTest', labels, [
+      { label:'Actual', data: tp.map(function(d){ return d.actual; }), borderColor: grey, backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:.1 },
+      { label:'Predicted', data: tp.map(function(d){ return d.predicted; }), borderColor: s1, backgroundColor:'transparent', borderWidth:2, borderDash:[4,3], pointRadius:0, tension:.1 }
+    ]);
+  }
+  function drawForecast(){
+    var labels = fc.map(function(d){ return d.date.slice(5); });
+    var s2 = cssVar('--series-2');
+    makeLine('chartForecast', labels, [{
+      label:'Forecast', data: fc.map(function(d){ return d.forecast; }),
+      borderColor: s2, backgroundColor: s2 + '22', borderWidth:2, pointRadius:3, pointBackgroundColor:s2, fill:true, tension:.25
+    }]);
+  }
+  function drawComparison(){
+    var mc = DATA.modelComparison;
+    var s1 = cssVar('--series-1'), s2 = cssVar('--series-2');
+    makeBar('chartComparison', mc.map(function(m){ return m.model; }), [
+      { label:'MAE', data: mc.map(function(m){ return m.mae; }), backgroundColor:s1, borderRadius:4 },
+      { label:'RMSE', data: mc.map(function(m){ return m.rmse; }), backgroundColor:s2, borderRadius:4 }
+    ]);
+  }
+
+  function redrawAllCharts(){
+    drawHistorical(); drawTest(); drawForecast(); drawComparison();
+  }
+  redrawAllCharts();
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){
+    if (!root.getAttribute('data-theme')){ applyThemeLabel(); redrawAllCharts(); }
+  });
+})();
+</script>
+</body>
+</html>
