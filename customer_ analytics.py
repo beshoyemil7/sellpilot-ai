@@ -32,3 +32,22 @@ rfm = (
 
 print("Total customers:", len(rfm))
 print(rfm.head())
+
+
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
+
+scaler = StandardScaler()
+rfm_scaled = scaler.fit_transform(rfm[["Recency", "Frequency", "Monetary"]])
+
+kmeans = KMeans(n_clusters=4, random_state=42, n_init=10)
+rfm["Cluster"] = kmeans.fit_predict(rfm_scaled)
+
+cluster_summary = rfm.groupby("Cluster").agg(
+    Customers=("customer_unique_id", "count"),
+    Avg_Recency=("Recency", "mean"),
+    Avg_Frequency=("Frequency", "mean"),
+    Avg_Monetary=("Monetary", "mean"),
+).round(2)
+
+print(cluster_summary)
